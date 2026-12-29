@@ -22,12 +22,13 @@ import {
   reportSchema,
   smsSendSchema,
   smsVerifySchema,
+  socketMessageSchema,
   verificationSchema,
   workspaceSyncSchema,
 } from './server/schemas.ts';
 import { getPrisma } from './server/prisma.ts';
 import { isPostgresReady } from './server/postgres.ts';
-import { assertMessageEncryptionConfigured, decryptMessage } from './server/messageCrypto.ts';
+import { assertMessageEncryptionConfigured, decryptMessage, encryptMessage } from './server/messageCrypto.ts';
 import {
   checkTwilioVerifyOtp,
   dispatchSmsOtp,
@@ -1269,6 +1270,62 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
     db.chats = [chat, ...db.chats];
     saveDb(db);
     res.status(201).json({ chat });
+  });
+
+  app.post('/api/chats/:chatId/messages', requireUser, async (req, res) => {
+    const parsed = socketMessageSchema.safeParse({ ...req.body, chatId: req.params.chatId });
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Mensaje inválido.' });
+      return;
+    }
+    if (!isPostgresReady()) {
+      res.status(503).json({ error: 'El chat requiere la base de datos disponible.' });
+      return;
+    }
+    const session = (req as Request & { session: StoredSession }).session;
+    const db = loadDb();
+    const author = db.users.find((candidate) => candidate.id === session.userId);
+    const prisma = getPrisma();
+    const chat = await prisma.chatThread.findFirst({
+      where: { id: parsed.data.chatId, members: { some: { userId: session.userId } } },
+      select: { id: true },
+    });
+    if (!chat) {
+      res.status(404).json({ error: 'Conversación no encontrada.' });
+      return;
+    }
+    const duplicate = await prisma.message.findUnique({ where: { clientTempId: parsed.data.clientTempId } });
+    if (duplicate) {
+      if (duplicate.chatId !== chat.id || duplicate.senderId !== session.userId) {
+        res.status(409).json({ error: 'Identificador de mensaje inválido.' });
+        return;
+      }
+      res.json({ message: {
+        id: duplicate.id, clientTempId: duplicate.clientTempId,
+        senderId: session.userId, senderName: author?.name || 'Usuario',
+        text: decryptMessage(duplicate), timestamp: duplicate.createdAt.toISOString(),
+      } });
+      return;
+    }
+    const encrypted = encryptMessage(parsed.data.text);
+    const message = await prisma.$transaction(async (tx) => {
+      const created = await tx.message.create({
+        data: {
+          chatId: chat.id,
+          senderId: session.userId,
+          senderRole: 'user',
+          clientTempId: parsed.data.clientTempId,
+          ...encrypted,
+        },
+      });
+      await tx.chatThread.update({ where: { id: chat.id }, data: { lastMessageAt: created.createdAt } });
+      return {
+        id: created.id, clientTempId: created.clientTempId,
+        senderId: session.userId, senderName: author?.name || 'Usuario',
+        text: parsed.data.text, timestamp: created.createdAt.toISOString(),
+      };
+    });
+    res.status(201).json({ message });
   });
 
   app.put('/api/workspace/sync', requireUser, (req, res) => {

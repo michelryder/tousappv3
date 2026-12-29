@@ -59,6 +59,17 @@ async function requestJson<T>(
 export const api = {
   bootstrap: () => requestJson<Record<string, unknown>>('/api/bootstrap', { method: 'GET' }, userTokenMem),
 
+  createChat: (businessId: string) =>
+    requestJson<{ chat?: Record<string, unknown>; error?: string }>(
+      '/api/chats', { method: 'POST', body: JSON.stringify({ businessId }) }, userTokenMem,
+    ),
+
+  sendChatMessage: (chatId: string, text: string, clientTempId: string) =>
+    requestJson<{ message?: Record<string, unknown>; error?: string }>(
+      `/api/chats/${encodeURIComponent(chatId)}/messages`,
+      { method: 'POST', body: JSON.stringify({ chatId, text, clientTempId }) }, userTokenMem,
+    ),
+
   accountStatus: (identifier: string) =>
     requestJson<{ exists?: boolean; needsPasswordSetup?: boolean; error?: string }>(
       '/api/auth/account-status',

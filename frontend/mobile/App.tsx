@@ -28,7 +28,6 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   connectRealtimeSocket,
   disconnectRealtimeSocket,
-  sendRealtimeMessage,
 } from './src/services/socket';
 
 function nowShort(): string {
@@ -127,6 +126,21 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [user, businesses, chats, activity]);
 
+  // Pull persisted conversations as a fallback for missed socket events or reconnects.
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const refreshChats = async () => {
+      const result = await mobileApi.bootstrap();
+      if (active && result.ok) setChats(result.data.chats || []);
+    };
+    const timer = setInterval(() => { void refreshChats(); }, 3000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [user?.id]);
+
   useEffect(() => {
     if (user?.accountType !== 'Comercio') return;
     let active = true;
@@ -152,22 +166,24 @@ export default function App() {
 
   const handleSendMessage = (chatId: string, text: string) => {
     const clientTempId = `mobile-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-    sendRealtimeMessage({ chatId, text, clientTempId }, (response) => {
-      if (!response.ok || !response.message) return;
-      const message = response.message;
+    void mobileApi.sendChatMessage(chatId, text, clientTempId).then((response) => {
+      if (!response.ok || !response.data.message) return;
+      const message = response.data.message;
       setChats((current) => current.map((chat) => {
         if (chat.id !== chatId || chat.messages.some((item) => item.id === message.id)) return chat;
         return {
           ...chat,
-          lastTimestamp: message.timestamp,
+          lastTimestamp: message.timestamp || nowShort(),
           messages: [...chat.messages, {
             ...message,
+            text: message.text || text,
+            timestamp: message.timestamp || nowShort(),
             sender: 'user',
             senderName: message.senderName || user?.name || 'Yo',
           }],
         };
       }));
-    });
+    }).catch(() => {});
   };
 
   const handleStartChat = async (business: Business) => {

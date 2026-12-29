@@ -267,6 +267,25 @@ export default function App() {
     };
   }, [serverHydrated, isUserAuthenticated, userAccountType]);
 
+  useEffect(() => {
+    if (!serverHydrated || !isUserAuthenticated || !getUserToken()) return;
+    let active = true;
+    const refreshChats = async () => {
+      try {
+        const response = await api.bootstrap();
+        if (!active || !response.ok || !Array.isArray(response.data.chats)) return;
+        setChats(response.data.chats as ChatThread[]);
+      } catch {
+        // Keep the current messages visible while the network is unavailable.
+      }
+    };
+    const timer = window.setInterval(() => { void refreshChats(); }, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [serverHydrated, isUserAuthenticated]);
+
   const hydrateAdminOverview = async () => {
     const res = await api.adminOverview();
     if (!res.ok) return;
@@ -460,6 +479,22 @@ export default function App() {
           : c,
       ),
     );
+
+    if (getUserToken() && !offlineMode && !options?.voiceNote && !options?.quote) {
+      void api.sendChatMessage(chatId, text, newMsg.clientTempId || newMsg.id).then((result) => {
+        if (!result.ok || !result.data.message) {
+          notify(result.data.error || 'No se pudo entregar el mensaje. Revisá tu conexión e intentá nuevamente.');
+          return null;
+        }
+        const saved = result.data.message as Partial<ChatMessage> & { id: string; clientTempId?: string };
+        setChats((current) => current.map((thread) => thread.id !== chatId ? thread : {
+          ...thread,
+          messages: thread.messages.map((message) => message.clientTempId === newMsg.clientTempId
+            ? { ...message, id: saved.id, timestamp: saved.timestamp || message.timestamp }
+            : message),
+        }));
+      }).catch(() => notify('No se pudo entregar el mensaje. Revisá tu conexión e intentá nuevamente.'));
+    }
 
     if (options?.voiceNote || options?.quote) return;
 
@@ -674,10 +709,42 @@ export default function App() {
     );
   };
 
-  const handleOpenOrCreateChatForBusiness = (business: Business) => {
+  const handleOpenOrCreateChatForBusiness = async (business: Business): Promise<string | null> => {
     const existing = chats.find((c) => c.businessId === business.id);
+    let chatId: string;
     if (existing) {
+      chatId = existing.id;
       setActiveChatId(existing.id);
+    } else if (getUserToken()) {
+      try {
+        const response = await api.createChat(business.id);
+        const raw = response.data.chat;
+        if (!response.ok || !raw || typeof raw.id !== 'string') {
+          notify(response.data.error || 'No se pudo abrir el chat con el comercio.');
+          return null;
+        }
+        const serverChat = raw as Record<string, unknown>;
+        const newChat: ChatThread = {
+          id: serverChat.id as string,
+          title: String(serverChat.businessName || business.name),
+          subtitle: String(serverChat.businessRubro || business.rubro),
+          initials: business.name.slice(0, 2).toUpperCase(),
+          avatarTone: 'bg-[#5B3DF5] text-white',
+          isBusiness: true,
+          businessId: business.id,
+          verified: business.verified,
+          e2eeStatus: 'server-auto',
+          lastTimestamp: String(serverChat.lastTimestamp || nowTime()),
+          unreadCount: 0,
+          messages: Array.isArray(serverChat.messages) ? serverChat.messages as ChatMessage[] : [],
+        };
+        setChats((prev) => prev.some((chat) => chat.id === newChat.id) ? prev : [newChat, ...prev]);
+        setActiveChatId(newChat.id);
+        chatId = newChat.id;
+      } catch {
+        notify('No se pudo conectar para abrir el chat.');
+        return null;
+      }
     } else {
       const newChat: ChatThread = {
         id: `chat-${business.id}`,
@@ -711,9 +778,11 @@ export default function App() {
       };
       setChats((prev) => [newChat, ...prev]);
       setActiveChatId(newChat.id);
+      chatId = newChat.id;
     }
     setOpenBusinessId(null);
     setActiveTab('chats');
+    return chatId;
   };
 
   const handleStartContactChat = (contact: Contact) => {
@@ -1264,18 +1333,11 @@ export default function App() {
     notify('Recordatorio de turno actualizado.');
   };
 
-  const handleOpenWarrantyChat = (businessId: string, itemSummary: string) => {
+  const handleOpenWarrantyChat = async (businessId: string, itemSummary: string) => {
     const biz = businesses.find((b) => b.id === businessId);
     if (!biz) return;
-    handleOpenOrCreateChatForBusiness(biz);
-    const targetChatId =
-      chats.find((c) => c.businessId === biz.id)?.id || `chat-${biz.id}`;
-    setTimeout(() => {
-      handleSendMessage(
-        targetChatId,
-        `Hola, te escribo por la garantía / nuevo turno de: ${itemSummary}.`,
-      );
-    }, 60);
+    const targetChatId = await handleOpenOrCreateChatForBusiness(biz);
+    if (targetChatId) handleSendMessage(targetChatId, `Hola, te escribo por la garantía / nuevo turno de: ${itemSummary}.`);
   };
 
   const handleConfirmPromote = (
@@ -1420,16 +1482,11 @@ export default function App() {
     notify(`Servicio agregado: ${service.name}`);
   };
 
-  const handleConsultService = (business: Business, service: ServiceItem) => {
-    handleOpenOrCreateChatForBusiness(business);
-    const targetChatId =
-      chats.find((c) => c.businessId === business.id)?.id || `chat-${business.id}`;
-    setTimeout(() => {
-      handleSendMessage(
-        targetChatId,
-        `Hola, quiero consultar por el servicio "${service.name}" (${formatARS(service.price)} · ${service.durationMin} min).`,
-      );
-    }, 60);
+  const handleConsultService = async (business: Business, service: ServiceItem) => {
+    const targetChatId = await handleOpenOrCreateChatForBusiness(business);
+    if (targetChatId) {
+      handleSendMessage(targetChatId, `Hola, quiero consultar por el servicio "${service.name}" (${formatARS(service.price)} · ${service.durationMin} min).`);
+    }
   };
 
   const promoteBusiness = promoteTarget

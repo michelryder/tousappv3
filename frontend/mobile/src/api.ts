@@ -290,6 +290,14 @@ export const mobileApi = {
       body: JSON.stringify({ businessId }),
     }),
 
+  sendChatMessage: (chatId: string, text: string, clientTempId: string) =>
+    request<{ message?: RawServerMessage & { senderId?: string }; error?: string }>(
+      `/api/chats/${encodeURIComponent(chatId)}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ chatId, text, clientTempId }),
+      },
+    ),
+
   createOrder: (payload: Record<string, unknown>) =>
     request<{ purchase?: RawServerActivity; error?: string }>('/api/orders', {
       method: 'POST',
