@@ -197,6 +197,24 @@ export default function App() {
     );
   };
 
+  const handleUpdateProduct = (productId: string, product: Omit<Product, 'id' | 'businessId'>) => {
+    if (!myBusiness || !user?.businessId || myBusiness.id !== user.businessId) return;
+    setBusinesses((prev) => prev.map((business) =>
+      business.id === myBusiness.id
+        ? { ...business, products: business.products.map((current) => current.id === productId ? { ...current, ...product } : current) }
+        : business,
+    ));
+  };
+
+  const handleDeleteProduct = (productId: string) => {
+    if (!myBusiness || !user?.businessId || myBusiness.id !== user.businessId) return;
+    setBusinesses((prev) => prev.map((business) =>
+      business.id === myBusiness.id
+        ? { ...business, products: business.products.filter((product) => product.id !== productId) }
+        : business,
+    ));
+  };
+
   const handleBulkImportProducts = (rows: Omit<Product, 'id' | 'businessId'>[]) => {
     if (!myBusiness || !user?.businessId || myBusiness.id !== user.businessId) return;
     const created = rows.map((r, i) => ({
@@ -301,6 +319,8 @@ export default function App() {
               user={user}
               myBusiness={myBusiness}
               onAddProduct={handleAddProduct}
+              onUpdateProduct={handleUpdateProduct}
+              onDeleteProduct={handleDeleteProduct}
               onBulkImportProducts={handleBulkImportProducts}
               onChangePassword={handleChangePassword}
               onUserUpdated={(updated) => setUser(updated)}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -16,10 +16,12 @@ import {
   ImagePlus,
   Lock,
   LogOut,
+  Pencil,
   Plus,
   ShieldCheck,
   Smartphone,
   Upload,
+  Trash2,
   X,
 } from 'lucide-react-native';
 import { APP_DOMAIN } from '../api';
@@ -34,6 +36,8 @@ interface SettingsScreenProps {
   user: UserSession;
   myBusiness: Business | null;
   onAddProduct: (product: Omit<Product, 'id' | 'businessId'>) => void;
+  onUpdateProduct: (productId: string, product: Omit<Product, 'id' | 'businessId'>) => void;
+  onDeleteProduct: (productId: string) => void;
   onBulkImportProducts: (rows: Omit<Product, 'id' | 'businessId'>[]) => void;
   onChangePassword: (
     currentPassword: string,
@@ -53,18 +57,22 @@ export function SettingsScreen({
   user,
   myBusiness,
   onAddProduct,
+  onUpdateProduct,
+  onDeleteProduct,
   onBulkImportProducts,
   onChangePassword,
   onUserUpdated,
   onLogoutAll,
   onSignOut,
 }: SettingsScreenProps) {
+  const scrollRef = useRef<ScrollView>(null);
   const [prodName, setProdName] = useState('');
   const [prodCategory, setProdCategory] = useState('General');
   const [prodPrice, setProdPrice] = useState('12000');
   const [prodStock, setProdStock] = useState('10');
   const [prodDesc, setProdDesc] = useState('');
   const [prodImages, setProdImages] = useState<string[]>([]);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [showBulk, setShowBulk] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -105,7 +113,7 @@ export function SettingsScreen({
       Alert.alert('Falta el nombre', 'Escribí el nombre del producto.');
       return;
     }
-    onAddProduct({
+    const product = {
       name: prodName.trim(),
       category: prodCategory.trim() || 'General',
       description: prodDesc.trim() || 'Disponible para pedir o consultar.',
@@ -113,11 +121,14 @@ export function SettingsScreen({
       stock: Math.max(0, Number(prodStock) || 0),
       image: prodImages[0],
       images: prodImages.length > 0 ? prodImages : undefined,
-    });
+    };
+    if (editingProductId) onUpdateProduct(editingProductId, product);
+    else onAddProduct(product);
     setProdName('');
     setProdDesc('');
     setProdImages([]);
-    Alert.alert('Listo', 'Producto agregado a tu catálogo.');
+    setEditingProductId(null);
+    Alert.alert('Listo', editingProductId ? 'Producto actualizado.' : 'Producto agregado a tu catálogo.');
   };
 
   const handleBulkImport = () => {
@@ -155,6 +166,7 @@ export function SettingsScreen({
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={[styles.container, { backgroundColor: theme.bg }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -205,7 +217,9 @@ export function SettingsScreen({
       {myBusiness && user.accountType === 'Comercio' && (
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.rowBetween}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Cargar producto</Text>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>
+            {editingProductId ? 'Editar producto' : 'Productos del catálogo'}
+          </Text>
           <TouchableOpacity
             onPress={() => setShowBulk((v) => !v)}
             style={[styles.secondaryBtn, { backgroundColor: theme.primarySoft }]}
@@ -315,9 +329,92 @@ export function SettingsScreen({
           onPress={handleSaveProduct}
           style={[styles.cta, { backgroundColor: theme.cta }]}
         >
-          <Plus size={16} color="#FFFFFF" />
-          <Text style={styles.ctaText}>Guardar producto</Text>
+          {editingProductId ? <CheckCircle2 size={16} color="#FFFFFF" /> : <Plus size={16} color="#FFFFFF" />}
+          <Text style={styles.ctaText}>{editingProductId ? 'Guardar cambios' : 'Guardar producto'}</Text>
         </TouchableOpacity>
+
+        {editingProductId && (
+          <TouchableOpacity
+            onPress={() => {
+              setEditingProductId(null);
+              setProdName('');
+              setProdDesc('');
+              setProdImages([]);
+            }}
+            style={[styles.secondaryBtn, { alignSelf: 'center', backgroundColor: theme.surfaceAlt }]}
+          >
+            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>Cancelar edición</Text>
+          </TouchableOpacity>
+        )}
+
+        <View style={{ gap: 8, marginTop: 10 }}>
+          {myBusiness.products.map((product) => (
+            <View
+              key={product.id}
+              style={[styles.rowBetween, { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, gap: 10 }]}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>
+                  {product.name}
+                </Text>
+                <Text style={{ color: theme.textMuted, fontSize: 11 }}>
+                  {product.category} · ${product.price.toLocaleString('es-AR')} · Stock {product.stock}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TouchableOpacity
+                  accessibilityLabel={`Editar ${product.name}`}
+                  onPress={() => {
+                    setEditingProductId(product.id);
+                    setProdName(product.name);
+                    setProdCategory(product.category || 'General');
+                    setProdPrice(String(product.price));
+                    setProdStock(String(product.stock));
+                    setProdDesc(product.description);
+                    setProdImages(product.images?.length ? product.images : product.image ? [product.image] : []);
+                    scrollRef.current?.scrollTo({ y: 0, animated: true });
+                  }}
+                  style={[styles.secondaryBtn, { backgroundColor: theme.primarySoft }]}
+                >
+                  <Pencil size={14} color={theme.primary} />
+                  <Text style={{ color: theme.primary, fontSize: 11, fontWeight: '700' }}>Editar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityLabel={`Eliminar ${product.name}`}
+                  onPress={() => Alert.alert(
+                    'Eliminar producto',
+                    `¿Querés eliminar "${product.name}" del catálogo?`,
+                    [
+                      { text: 'Cancelar', style: 'cancel' },
+                      {
+                        text: 'Eliminar',
+                        style: 'destructive',
+                        onPress: () => {
+                          onDeleteProduct(product.id);
+                          if (editingProductId === product.id) {
+                            setEditingProductId(null);
+                            setProdName('');
+                            setProdDesc('');
+                            setProdImages([]);
+                          }
+                        },
+                      },
+                    ],
+                  )}
+                  style={[styles.secondaryBtn, { backgroundColor: '#FEE2E2' }]}
+                >
+                  <Trash2 size={14} color="#B91C1C" />
+                  <Text style={{ color: '#B91C1C', fontSize: 11, fontWeight: '700' }}>Eliminar</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+          {myBusiness.products.length === 0 && (
+            <Text style={{ color: theme.textMuted, fontSize: 12, paddingVertical: 8 }}>
+              Todavía no cargaste productos.
+            </Text>
+          )}
+        </View>
       </View>
       )}
 

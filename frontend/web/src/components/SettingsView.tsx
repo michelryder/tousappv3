@@ -14,11 +14,13 @@ import {
   MessageCircle,
   Moon,
   Plus,
+  Pencil,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Store,
   Sun,
+  Trash2,
   Upload,
   Wrench,
   X,
@@ -47,6 +49,12 @@ interface SettingsViewProps {
   securityNotices: SecurityNotice[];
   onOpenAuth: () => void;
   onUpdateProductPrice: (businessId: string, productId: string, newPrice: number) => void;
+  onUpdateProduct: (
+    businessId: string,
+    productId: string,
+    product: { name: string; description: string; price: number; stock: number; category: string; sizes?: string[]; image?: string; images?: string[] },
+  ) => void;
+  onDeleteProduct: (businessId: string, productId: string) => void;
   onAddProduct: (
     businessId: string,
     product: {
@@ -94,6 +102,8 @@ export function SettingsView({
   securityNotices,
   onOpenAuth,
   onUpdateProductPrice,
+  onUpdateProduct,
+  onDeleteProduct,
   onAddProduct,
   onUpdateProductImages,
   onImportCsvProducts,
@@ -135,6 +145,7 @@ export function SettingsView({
 
   // Quick new product form
   const [showAddProduct, setShowAddProduct] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [newProdName, setNewProdName] = useState('');
   const [newProdDesc, setNewProdDesc] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('12000');
@@ -159,7 +170,7 @@ export function SettingsView({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    onAddProduct(myBusiness.id, {
+    const productData = {
       name: newProdName.trim(),
       description: newProdDesc.trim() || 'Producto disponible para consultar o pedir.',
       price: Math.max(0, Number(newProdPrice) || 0),
@@ -168,12 +179,20 @@ export function SettingsView({
       sizes: sizes.length > 0 ? sizes : undefined,
       image: newProdImages[0],
       images: newProdImages.length > 0 ? newProdImages : undefined,
-    });
+    };
+    if (editingProductId) {
+      onUpdateProduct(myBusiness.id, editingProductId, productData);
+    } else {
+      onAddProduct(myBusiness.id, productData);
+    }
     setCsvFeedback(
-      newProdImages.length > 1
-        ? `Se agregó "${newProdName.trim()}" con ${newProdImages.length} fotos.`
-        : `Se agregó "${newProdName.trim()}" al catálogo.`,
+      editingProductId
+        ? `Se actualizó "${newProdName.trim()}".`
+        : newProdImages.length > 1
+          ? `Se agregó "${newProdName.trim()}" con ${newProdImages.length} fotos.`
+          : `Se agregó "${newProdName.trim()}" al catálogo.`,
     );
+    setEditingProductId(null);
     setNewProdName('');
     setNewProdDesc('');
     setNewProdPrice('12000');
@@ -693,7 +712,20 @@ export function SettingsView({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddProduct((v) => !v)}
+                  onClick={() => {
+                    const opening = !showAddProduct;
+                    setShowAddProduct(opening);
+                    setEditingProductId(null);
+                    if (opening) {
+                      setNewProdName('');
+                      setNewProdDesc('');
+                      setNewProdPrice('12000');
+                      setNewProdStock('10');
+                      setNewProdCategory('General');
+                      setNewProdSizes('');
+                      setNewProdImages([]);
+                    }
+                  }}
                   className="min-h-[40px] px-3.5 rounded-xl tous-btn-pink text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
@@ -725,11 +757,14 @@ export function SettingsView({
               >
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="font-display font-bold text-sm text-[#141320] dark:text-white">
-                    Nuevo producto
+                    {editingProductId ? 'Editar producto' : 'Nuevo producto'}
                   </h4>
                   <button
                     type="button"
-                    onClick={() => setShowAddProduct(false)}
+                    onClick={() => {
+                      setShowAddProduct(false);
+                      setEditingProductId(null);
+                    }}
                     aria-label="Cerrar formulario"
                     className="p-1 rounded-lg text-[#6B6782] hover:bg-[#ECEAF5] dark:hover:bg-[#242038] cursor-pointer"
                   >
@@ -885,7 +920,10 @@ export function SettingsView({
                   <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => setShowAddProduct(false)}
+                      onClick={() => {
+                        setShowAddProduct(false);
+                        setEditingProductId(null);
+                      }}
                       className="min-h-[38px] px-3.5 rounded-xl bg-[#F2F1F8] dark:bg-[#1F1D2E] text-xs font-semibold cursor-pointer"
                     >
                       Cancelar
@@ -895,7 +933,7 @@ export function SettingsView({
                       disabled={isCompressingPhotos}
                       className="min-h-[38px] px-4 rounded-xl tous-btn-pink text-xs font-semibold cursor-pointer disabled:opacity-50"
                     >
-                      Guardar producto
+                      {editingProductId ? 'Guardar cambios' : 'Guardar producto'}
                     </button>
                   </div>
                 </div>
@@ -1110,6 +1148,42 @@ export function SettingsView({
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingProductId(p.id);
+                          setNewProdName(p.name);
+                          setNewProdDesc(p.description);
+                          setNewProdPrice(String(p.price));
+                          setNewProdStock(String(p.stock));
+                          setNewProdCategory(p.category || 'General');
+                          setNewProdSizes(p.sizes?.join(', ') || '');
+                          setNewProdImages(productGallery);
+                          setShowAddProduct(true);
+                        }}
+                        className="min-h-[38px] px-3 rounded-xl bg-[#F4F3FA] dark:bg-[#1E1C2E] text-xs font-semibold text-[#45415E] dark:text-[#CFCBE0] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`¿Eliminar "${p.name}" del catálogo?`)) {
+                            onDeleteProduct(myBusiness.id, p.id);
+                            if (editingGalleryProductId === p.id) setEditingGalleryProductId(null);
+                            if (editingProductId === p.id) {
+                              setEditingProductId(null);
+                              setShowAddProduct(false);
+                            }
+                          }
+                        }}
+                        aria-label={`Eliminar ${p.name}`}
+                        className="min-h-[38px] px-3 rounded-xl bg-red-50 dark:bg-red-950/30 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        Eliminar
+                      </button>
                       <button
                         type="button"
                         onClick={() => setEditingGalleryProductId(p.id)}

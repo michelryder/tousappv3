@@ -947,6 +947,40 @@ export default function App() {
     );
   };
 
+  const handleUpdateProduct = (
+    businessId: string,
+    productId: string,
+    product: {
+      name: string;
+      description: string;
+      price: number;
+      stock: number;
+      category: string;
+      sizes?: string[];
+      image?: string;
+      images?: string[];
+    },
+  ) => {
+    setBusinesses((prev) => prev.map((business) =>
+      business.id !== businessId ? business : {
+        ...business,
+        products: business.products.map((current) =>
+          current.id === productId ? { ...current, ...product } : current,
+        ),
+      },
+    ));
+    notify(`Producto "${product.name}" actualizado.`);
+  };
+
+  const handleDeleteProduct = (businessId: string, productId: string) => {
+    setBusinesses((prev) => prev.map((business) =>
+      business.id === businessId
+        ? { ...business, products: business.products.filter((product) => product.id !== productId) }
+        : business,
+    ));
+    notify('Producto eliminado del catálogo.');
+  };
+
   const handleUpdateProductImages = (
     businessId: string,
     productId: string,
@@ -1892,6 +1926,8 @@ export default function App() {
               securityNotices={securityNotices}
               onOpenAuth={() => setAuthOpen(true)}
               onUpdateProductPrice={handleUpdateProductPrice}
+              onUpdateProduct={handleUpdateProduct}
+              onDeleteProduct={handleDeleteProduct}
               onAddProduct={handleAddProduct}
               onUpdateProductImages={handleUpdateProductImages}
               onImportCsvProducts={handleImportCsvProducts}
