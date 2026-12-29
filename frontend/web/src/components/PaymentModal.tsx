@@ -8,19 +8,21 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { Business } from '../types';
+import { ActivityItem, Business } from '../types';
 import { formatARS } from '../data/mockData';
 import { QrCodeSvg } from './QrCodeSvg';
 
 interface PaymentModalProps {
   business: Business;
+  activity?: ActivityItem | null;
   amountLabel?: string;
   onClose: () => void;
-  onNotifyPaid: (methodAlias: string, receiptFileName?: string) => void;
+  onNotifyPaid: (methodAlias: string, receiptFileName?: string, receiptDataUrl?: string) => void | Promise<void>;
 }
 
 export function PaymentModal({
   business,
+  activity,
   amountLabel,
   onClose,
   onNotifyPaid,
@@ -28,10 +30,23 @@ export function PaymentModal({
   const [selectedMethodId, setSelectedMethodId] = useState(business.paymentMethods[0]?.id);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [receiptFile, setReceiptFile] = useState<string | null>(null);
+  const [receiptDataUrl, setReceiptDataUrl] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const method =
     business.paymentMethods.find((m) => m.id === selectedMethodId) ??
     business.paymentMethods[0];
+  const amount = activity
+    ? activity.depositReceived
+      ? Math.max(0, activity.totalAmount - (activity.depositAmount || 0))
+      : activity.depositAmount || activity.totalAmount
+    : method?.depositAmount || 0;
+  const payableLabel = activity?.depositReceived
+    ? 'Saldo pendiente'
+    : activity
+      ? 'Seña a transferir'
+      : amountLabel || 'Seña sugerida';
 
   const copyText = (value: string, label: string) => {
     navigator.clipboard?.writeText(value).catch(() => {});
@@ -42,7 +57,26 @@ export function PaymentModal({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      setReceiptError('El comprobante no puede superar 3 MB.');
+      e.target.value = '';
+      return;
+    }
+    setReceiptError('');
     setReceiptFile(file.name);
+    const reader = new FileReader();
+    reader.onload = () => setReceiptDataUrl(typeof reader.result === 'string' ? reader.result : null);
+    reader.onerror = () => setReceiptError('No se pudo leer el comprobante. Volvé a seleccionarlo.');
+    reader.readAsDataURL(file);
+  };
+
+  const handleNotifyPaid = async () => {
+    setSubmitting(true);
+    try {
+      await onNotifyPaid(method.alias, receiptFile || undefined, receiptDataUrl || undefined);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (!method) return null;
@@ -178,10 +212,10 @@ export function PaymentModal({
             </div>
             <div className="px-4 py-3 flex items-center justify-between gap-2">
               <span className="text-xs text-[#6B6782] dark:text-[#9D98B5]">
-                {amountLabel || 'Seña sugerida'}
+                {payableLabel}
               </span>
               <span className="font-display font-bold text-[#141320] dark:text-white tabular-nums">
-                {formatARS(method.depositAmount)}
+                {formatARS(amount)}
               </span>
             </div>
           </div>
@@ -207,7 +241,7 @@ export function PaymentModal({
               <div className="p-2.5 rounded-xl bg-[#ECFDF5] dark:bg-[#0F2C22] text-xs text-[#047857] dark:text-[#6EE7B7] flex items-start gap-2">
                 <FileCheck2 className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Archivo listo: <strong>{receiptFile}</strong>. Verificación preliminar: titular {method.holder} y seña {formatARS(method.depositAmount)} listos para validar por el comercio.
+                  Archivo listo: <strong>{receiptFile}</strong>. Verificación preliminar: titular {method.holder} y transferencia de {formatARS(amount)} listos para validar por el comercio.
                 </span>
               </div>
             ) : (
@@ -215,14 +249,16 @@ export function PaymentModal({
                 Opcional: acelera la confirmación del comercio al validar titular y monto automáticamente antes de revisión.
               </p>
             )}
+            {receiptError && <p className="text-xs text-red-600 dark:text-red-300">{receiptError}</p>}
           </div>
 
           <button
             type="button"
-            onClick={() => onNotifyPaid(method.alias, receiptFile || undefined)}
-            className="w-full min-h-[48px] rounded-2xl tous-btn-pink text-sm font-bold cursor-pointer"
+            onClick={handleNotifyPaid}
+            disabled={submitting}
+            className="w-full min-h-[48px] rounded-2xl tous-btn-pink text-sm font-bold cursor-pointer disabled:opacity-60"
           >
-            Ya transferí, avisar al comercio
+            {submitting ? 'Enviando aviso...' : 'Ya transferí, avisar al comercio'}
           </button>
         </div>
       </div>

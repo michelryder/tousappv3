@@ -76,6 +76,13 @@ export interface ActivityItem {
   amount: number;
   status: string;
   createdAt: string;
+  depositAmount?: number;
+  paymentNotified?: boolean;
+  depositReceived?: boolean;
+  paymentReceived?: boolean;
+  paymentMethodLabel?: string;
+  receiptFileName?: string;
+  receiptDataUrl?: string;
 }
 
 export interface UserSession {

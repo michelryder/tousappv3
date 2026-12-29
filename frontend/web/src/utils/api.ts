@@ -1,8 +1,25 @@
-let userTokenMem: string | null = null;
+const USER_TOKEN_KEY = 'tousapp-user-token';
+
+function readStoredToken(key: string): string | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+let userTokenMem: string | null = readStoredToken(USER_TOKEN_KEY);
 let adminTokenMem: string | null = null;
 
 export function setUserToken(token: string | null) {
   userTokenMem = token;
+  try {
+    if (typeof window === 'undefined') return;
+    if (token) window.localStorage.setItem(USER_TOKEN_KEY, token);
+    else window.localStorage.removeItem(USER_TOKEN_KEY);
+  } catch {
+    // Keep the in-memory session if browser storage is unavailable.
+  }
 }
 
 export function setAdminToken(token: string | null) {
@@ -141,6 +158,17 @@ export const api = {
   createOrder: (payload: Record<string, unknown>) =>
     requestJson<{ purchase?: Record<string, unknown>; error?: string }>(
       '/api/orders',
+      { method: 'POST', body: JSON.stringify(payload) },
+      userTokenMem,
+    ),
+
+  notifyPayment: (activityId: string, payload: {
+    methodLabel: string;
+    receiptFileName?: string;
+    receiptDataUrl?: string;
+  }) =>
+    requestJson<{ ok?: boolean; error?: string }>(
+      `/api/orders/${encodeURIComponent(activityId)}/payment-notice`,
       { method: 'POST', body: JSON.stringify(payload) },
       userTokenMem,
     ),

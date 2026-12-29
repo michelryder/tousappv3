@@ -110,6 +110,12 @@ export const orderCreateSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+export const paymentNoticeSchema = z.object({
+  methodLabel: z.string().trim().min(1).max(120),
+  receiptFileName: z.string().trim().max(180).optional(),
+  receiptDataUrl: z.string().max(5_500_000).optional(),
+});
+
 export const socketMessageSchema = z.object({
   chatId: z.string().trim().min(1).max(120),
   clientTempId: z.string().trim().min(1).max(120).optional(),

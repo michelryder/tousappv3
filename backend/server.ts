@@ -18,6 +18,7 @@ import {
   billingRequestSchema,
   loginSchema,
   orderCreateSchema,
+  paymentNoticeSchema,
   reportSchema,
   smsSendSchema,
   smsVerifySchema,
@@ -1127,6 +1128,44 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
     res.status(201).json({ purchase });
   });
 
+  app.post('/api/orders/:activityId/payment-notice', requireUser, (req, res) => {
+    const parsed = paymentNoticeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'El aviso de pago o el comprobante no son válidos.' });
+      return;
+    }
+    const session = (req as Request & { session: StoredSession }).session;
+    const db = loadDb();
+    const user = db.users.find((candidate) => candidate.id === session.userId);
+    const sale = db.activity.find((item) =>
+      item.direction === 'venta' &&
+      item.sourceActivityId === req.params.activityId &&
+      item.customerUserId === session.userId,
+    );
+    if (!user || !sale) {
+      res.status(404).json({ error: 'No encontramos ese pedido o turno.' });
+      return;
+    }
+    if (sale.paymentReceived) {
+      res.status(409).json({ error: 'El comercio ya confirmó el pago completo.' });
+      return;
+    }
+
+    sale.paymentNotified = true;
+    sale.paymentMethodLabel = parsed.data.methodLabel;
+    sale.receiptFileName = parsed.data.receiptFileName;
+    sale.receiptDataUrl = parsed.data.receiptDataUrl;
+    const purchase = user.workspace?.activity.find((item) => item.id === req.params.activityId);
+    if (purchase) {
+      purchase.paymentNotified = true;
+      purchase.paymentMethodLabel = sale.paymentMethodLabel;
+      purchase.receiptFileName = sale.receiptFileName;
+      purchase.receiptDataUrl = sale.receiptDataUrl;
+    }
+    saveDb(db);
+    res.json({ ok: true });
+  });
+
   // ==================== USER WORKSPACE SYNC ====================
   app.post('/api/chats', requireUser, async (req, res) => {
     const parsed = chatCreateSchema.safeParse(req.body);
@@ -1257,17 +1296,30 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
 
     // A merchant can update order states only for sales attached to their own business.
     if (incomingActivity && authUser.accountType === 'Comercio' && authUser.businessId) {
-      const allowedStatuses = new Set(['Pendiente', 'Aceptado', 'Entregado', 'Rechazado', 'Cancelado']);
+      const allowedStatuses = new Set(['Pendiente', 'Aceptado', 'En proceso', 'Entregado', 'Rechazado', 'Cancelado']);
       for (const incoming of incomingActivity) {
         if (incoming.direction !== 'venta' || !allowedStatuses.has(incoming.status)) continue;
         const sale = db.activity.find(
           (item) => item.id === incoming.id && item.direction === 'venta' && item.businessId === authUser.businessId,
         );
         if (!sale) continue;
+        if (incoming.status === 'Aceptado' && !incoming.depositReceived && !incoming.paymentReceived) continue;
+        if ((incoming.status === 'En proceso' || incoming.status === 'Entregado') && !sale.depositReceived && !sale.paymentReceived && !incoming.depositReceived && !incoming.paymentReceived) continue;
         sale.status = incoming.status;
+        sale.depositReceived = incoming.depositReceived === true || sale.depositReceived;
+        sale.paymentReceived = incoming.paymentReceived === true || sale.paymentReceived;
+        if (sale.depositReceived || sale.paymentReceived) sale.paymentNotified = false;
         const buyer = db.users.find((user) => user.id === sale.customerUserId);
         const purchase = buyer?.workspace?.activity.find((item) => item.id === sale.sourceActivityId);
-        if (purchase) purchase.status = sale.status;
+        if (purchase) {
+          purchase.status = sale.status;
+          purchase.depositReceived = sale.depositReceived;
+          purchase.paymentReceived = sale.paymentReceived;
+          purchase.paymentNotified = sale.paymentNotified;
+          purchase.paymentMethodLabel = sale.paymentMethodLabel;
+          purchase.receiptFileName = sale.receiptFileName;
+          purchase.receiptDataUrl = sale.receiptDataUrl;
+        }
       }
     }
 
@@ -1280,7 +1332,18 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
         const linkedSale = db.activity.find(
           (sale) => sale.direction === 'venta' && sale.customerUserId === authUser.id && sale.sourceActivityId === item.id,
         );
-        return linkedSale ? { ...purchase, status: linkedSale.status } : { ...purchase, direction: 'compra' };
+        return linkedSale
+          ? {
+              ...purchase,
+              status: linkedSale.status,
+              paymentNotified: linkedSale.paymentNotified,
+              depositReceived: linkedSale.depositReceived,
+              paymentReceived: linkedSale.paymentReceived,
+              paymentMethodLabel: linkedSale.paymentMethodLabel,
+              receiptFileName: linkedSale.receiptFileName,
+              receiptDataUrl: linkedSale.receiptDataUrl,
+            }
+          : { ...purchase, direction: 'compra' };
       });
 
     }

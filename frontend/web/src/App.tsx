@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ClipboardList,
   MessageCircle,
@@ -118,6 +118,11 @@ export default function App() {
   const [promoteTarget, setPromoteTarget] = useState<FeaturedTarget | null>(null);
   const [dataSaverMode, setDataSaverMode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const activityRef = useRef(activity);
+
+  useEffect(() => {
+    activityRef.current = activity;
+  }, [activity]);
 
   // External Admin Console route & shared live state
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => {
@@ -187,6 +192,20 @@ export default function App() {
         if (Array.isArray(d.securityNotices)) {
           setSecurityNotices(d.securityNotices as SecurityNotice[]);
         }
+        const currentUser = d.me as RegisteredUserAccount | null | undefined;
+        if (currentUser && getUserToken()) {
+          setRegisteredUsers([currentUser]);
+          setUserName(currentUser.name);
+          setUserPhone(currentUser.phone);
+          setPhoneVerified(Boolean(currentUser.phoneVerified));
+          setUserEmail(currentUser.email);
+          setUserAccountType(currentUser.accountType);
+          setMyBusinessId(currentUser.businessId || '');
+          setIsUserAuthenticated(true);
+        } else if (getUserToken()) {
+          // The API answered successfully and rejected this stored session.
+          setUserToken(null);
+        }
         if (d.globalSettings) {
           setAdminGlobalSettings(d.globalSettings as AdminGlobalSettings);
         }
@@ -221,6 +240,32 @@ export default function App() {
     }, 600);
     return () => clearTimeout(timer);
   }, [serverHydrated, isUserAuthenticated, businesses, chats, activity, contacts, favorites, securityNotices]);
+
+  useEffect(() => {
+    if (!serverHydrated || !isUserAuthenticated || userAccountType !== 'Comercio') return;
+    let active = true;
+    const refreshSales = async () => {
+      try {
+        const res = await api.bootstrap();
+        if (!active || !res.ok || !Array.isArray(res.data.activity)) return;
+        const sales = (res.data.activity as ActivityItem[]).filter((item) => item.direction === 'venta');
+        const newPaymentNotice = sales.find((sale) =>
+          sale.paymentNotified && !activityRef.current.some((current) => current.id === sale.id && current.paymentNotified),
+        );
+        if (newPaymentNotice) {
+          notify(`Nuevo aviso de pago de ${newPaymentNotice.counterpartyName}.`);
+        }
+        setActivity((current) => [...sales, ...current.filter((item) => item.direction !== 'venta')]);
+      } catch {
+        // Retry at the next interval if the API is temporarily unavailable.
+      }
+    };
+    const timer = window.setInterval(refreshSales, 4000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [serverHydrated, isUserAuthenticated, userAccountType]);
 
   const hydrateAdminOverview = async () => {
     const res = await api.adminOverview();
@@ -321,6 +366,9 @@ export default function App() {
 
   const paymentBusiness = paymentModal
     ? businesses.find((b) => b.id === paymentModal.businessId) ?? null
+    : null;
+  const paymentActivity = paymentModal?.activityId
+    ? activity.find((item) => item.id === paymentModal.activityId) ?? null
     : null;
 
   const myBusiness: Business | null =
@@ -833,21 +881,36 @@ export default function App() {
     notify('¡Gracias! Publicaste tu reseña verificada.');
   };
 
-  const handleNotifyPaid = (methodAlias: string, receiptFileName?: string) => {
-    if (paymentModal?.activityId) {
-      setActivity((prev) =>
-        prev.map((item) =>
-          item.id === paymentModal.activityId
-            ? {
-                ...item,
-                paymentNotified: true,
-                paymentMethodLabel: methodAlias,
-                receiptFileName: receiptFileName || item.receiptFileName,
-              }
-            : item,
-        ),
-      );
+  const handleNotifyPaid = async (methodAlias: string, receiptFileName?: string, receiptDataUrl?: string) => {
+    const activityId = paymentModal?.activityId;
+    if (!activityId) {
+      setPaymentModal(null);
+      notify(`Aviso de transferencia al comercio (${methodAlias}).`);
+      return;
     }
+    try {
+      const result = await api.notifyPayment(activityId, {
+        methodLabel: methodAlias,
+        receiptFileName,
+        receiptDataUrl,
+      });
+      if (!result.ok) {
+        notify(result.data.error || 'No se pudo avisar al comercio. Intentá nuevamente.');
+        return;
+      }
+    } catch {
+      notify('No se pudo avisar al comercio. Revisá tu conexión e intentá nuevamente.');
+      return;
+    }
+    setActivity((prev) => prev.map((item) => item.id === activityId
+      ? {
+          ...item,
+          paymentNotified: true,
+          paymentMethodLabel: methodAlias,
+          receiptFileName: receiptFileName || item.receiptFileName,
+          receiptDataUrl: receiptDataUrl || item.receiptDataUrl,
+        }
+      : item));
     setPaymentModal(null);
     notify(
       receiptFileName
@@ -861,6 +924,21 @@ export default function App() {
       prev.map((i) => (i.id === activityId ? { ...i, status } : i)),
     );
     notify(`Estado actualizado a ${status}.`);
+  };
+
+  const handleReceivePayment = (activityId: string, paymentType: 'deposit' | 'full') => {
+    setActivity((prev) => prev.map((item) => item.id === activityId
+      ? {
+          ...item,
+          status: 'Aceptado',
+          paymentNotified: false,
+          depositReceived: item.depositReceived || paymentType === 'deposit' || paymentType === 'full',
+          paymentReceived: item.paymentReceived || paymentType === 'full',
+        }
+      : item));
+    notify(paymentType === 'deposit'
+      ? 'Seña confirmada como recibida. Pedido o reserva aceptado.'
+      : 'Pago completo confirmado como recibido. Pedido o reserva aceptado.');
   };
 
   const handleToggleHideActivity = (activityId: string) => {
@@ -1738,6 +1816,14 @@ export default function App() {
     );
   }
 
+  if (!serverHydrated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F6FA] dark:bg-[#0C0B14] text-sm text-[#6B6782] dark:text-[#CFCBE0]">
+        Cargando tu sesión...
+      </div>
+    );
+  }
+
   if (!isUserAuthenticated) {
     return (
       <>
@@ -1906,6 +1992,7 @@ export default function App() {
                 setPaymentModal({ businessId, activityId })
               }
               onUpdateStatus={handleUpdateOrderStatus}
+              onReceivePayment={handleReceivePayment}
               onToggleHide={handleToggleHideActivity}
               onRateActivity={handleRateActivity}
               onToggleReminder={handleToggleReminder}
@@ -2094,6 +2181,7 @@ export default function App() {
       {paymentBusiness && (
         <PaymentModal
           business={paymentBusiness}
+          activity={paymentActivity}
           onClose={() => setPaymentModal(null)}
           onNotifyPaid={handleNotifyPaid}
         />

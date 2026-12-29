@@ -22,6 +22,7 @@ interface ActivityViewProps {
   items: ActivityItem[];
   onOpenPayment: (businessId: string, activityId: string) => void;
   onUpdateStatus: (activityId: string, status: OrderStatus) => void;
+  onReceivePayment: (activityId: string, paymentType: 'deposit' | 'full') => void;
   onToggleHide: (activityId: string) => void;
   onRateActivity: (activityId: string, businessId: string, rating: number) => void;
   onToggleReminder: (activityId: string) => void;
@@ -36,6 +37,10 @@ const STATUS_STYLE: Record<OrderStatus, { text: string; icon: typeof Clock }> = 
   Aceptado: {
     text: 'text-[#5B3DF5] dark:text-[#C4B5FD]',
     icon: CheckCircle2,
+  },
+  'En proceso': {
+    text: 'text-[#1D4ED8] dark:text-[#93C5FD]',
+    icon: Clock,
   },
   Entregado: {
     text: 'text-[#047857] dark:text-[#6EE7B7]',
@@ -55,6 +60,7 @@ export function ActivityView({
   items,
   onOpenPayment,
   onUpdateStatus,
+  onReceivePayment,
   onToggleHide,
   onRateActivity,
   onToggleReminder,
@@ -239,32 +245,52 @@ export function ActivityView({
                   <span className="tabular-nums">Seña: {formatARS(item.depositAmount)}</span>
                 )}
                 {item.depositAmount && <span aria-hidden="true">·</span>}
-                <span>
-                  {item.paymentNotified
-                    ? `Pago avisado${item.paymentMethodLabel ? ` (${item.paymentMethodLabel})` : ''}`
-                    : 'Pago pendiente de aviso'}
-                </span>
+                {item.paymentNotified && (
+                  <span className="font-semibold text-[#B45309] dark:text-[#FCD34D]">
+                    El cliente avisó una transferencia{item.paymentMethodLabel ? ` (${item.paymentMethodLabel})` : ''}
+                  </span>
+                )}
+                {item.depositReceived && <span className="font-semibold text-[#047857] dark:text-[#6EE7B7]">Seña recibida</span>}
+                {item.paymentReceived && <span className="font-semibold text-[#047857] dark:text-[#6EE7B7]">Pago completo recibido</span>}
+                {!item.paymentNotified && !item.depositReceived && !item.paymentReceived && (
+                  <span>Pago pendiente de aviso</span>
+                )}
                 {item.receiptFileName && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 text-[#047857] dark:text-[#6EE7B7]">
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      Comprobante: {item.receiptFileName}
-                    </span>
+                    {item.receiptDataUrl ? (
+                      <a
+                        href={item.receiptDataUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        download={item.receiptFileName}
+                        className="inline-flex items-center gap-1 text-[#047857] dark:text-[#6EE7B7] underline underline-offset-2"
+                      >
+                        <FileCheck2 className="w-3.5 h-3.5" />
+                        Ver comprobante: {item.receiptFileName}
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[#047857] dark:text-[#6EE7B7]">
+                        <FileCheck2 className="w-3.5 h-3.5" />
+                        Comprobante: {item.receiptFileName}
+                      </span>
+                    )}
                   </>
                 )}
               </div>
 
               {/* Actions */}
               <div className="pt-3 border-t border-[#F0EEF7] dark:border-[#211E32] flex flex-wrap items-center gap-2">
-                {item.direction === 'compra' && item.status === 'Pendiente' && (
+                {item.direction === 'compra' &&
+                  (item.status === 'Pendiente' || item.status === 'Aceptado') &&
+                  !item.paymentReceived && (
                   <button
                     type="button"
                     onClick={() => onOpenPayment(item.businessId, item.id)}
                     className="min-h-[38px] px-3.5 rounded-xl tous-btn-pink text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-                    {item.paymentNotified ? 'Ver alias / QR' : 'Pagar y avisar'}
+                    {item.depositReceived ? 'Avisar pago restante' : item.paymentNotified ? 'Ver alias / QR' : 'Pagar y avisar'}
                   </button>
                 )}
 
@@ -296,15 +322,28 @@ export function ActivityView({
                     </button>
                   )}
 
-                {item.direction === 'venta' && item.status === 'Pendiente' && (
+                {item.direction === 'venta' && item.paymentNotified && !item.paymentReceived && (
                   <>
+                    {item.depositAmount && item.depositAmount < item.totalAmount && !item.depositReceived && (
+                      <button
+                        type="button"
+                        onClick={() => onReceivePayment(item.id, 'deposit')}
+                        className="min-h-[38px] px-3.5 rounded-xl tous-btn-pink text-xs font-semibold cursor-pointer"
+                      >
+                        Confirmar seña recibida
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => onUpdateStatus(item.id, 'Aceptado')}
+                      onClick={() => onReceivePayment(item.id, 'full')}
                       className="min-h-[38px] px-3.5 rounded-xl tous-btn-pink text-xs font-semibold cursor-pointer"
                     >
-                      Confirmar pago y aceptar
+                      Confirmar pago recibido
                     </button>
+                  </>
+                )}
+
+                {item.direction === 'venta' && item.status === 'Pendiente' && (
                     <button
                       type="button"
                       onClick={() => onUpdateStatus(item.id, 'Rechazado')}
@@ -312,16 +351,25 @@ export function ActivityView({
                     >
                       Rechazar
                     </button>
-                  </>
                 )}
 
                 {item.direction === 'venta' && item.status === 'Aceptado' && (
                   <button
                     type="button"
+                    onClick={() => onUpdateStatus(item.id, 'En proceso')}
+                    className="min-h-[38px] px-3.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4B30D8] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {item.kind === 'turno' ? 'Iniciar servicio' : 'Pasar a en proceso'}
+                  </button>
+                )}
+
+                {item.direction === 'venta' && item.status === 'En proceso' && (
+                  <button
+                    type="button"
                     onClick={() => onUpdateStatus(item.id, 'Entregado')}
                     className="min-h-[38px] px-3.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4B30D8] text-white text-xs font-semibold cursor-pointer"
                   >
-                    Marcar como entregado
+                    {item.kind === 'turno' ? 'Marcar servicio realizado' : 'Marcar como entregado'}
                   </button>
                 )}
 

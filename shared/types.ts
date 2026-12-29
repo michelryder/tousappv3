@@ -1,6 +1,6 @@
 export type TabId = 'chats' | 'contactos' | 'buscar' | 'actividad' | 'ajustes';
 
-export type OrderStatus = 'Pendiente' | 'Aceptado' | 'Rechazado' | 'Cancelado' | 'Entregado';
+export type OrderStatus = 'Pendiente' | 'Aceptado' | 'En proceso' | 'Rechazado' | 'Cancelado' | 'Entregado';
 
 export type AccountType = 'Persona' | 'Comercio';
 
@@ -223,12 +223,15 @@ export interface ActivityItem {
   createdAt: number;
   dateLabel: string;
   paymentNotified?: boolean;
+  depositReceived?: boolean;
+  paymentReceived?: boolean;
   paymentMethodLabel?: string;
   hiddenFromView?: boolean;
   rated?: number;
   canCancelByRegret?: boolean;
   warrantyDays?: number;
   receiptFileName?: string;
+  receiptDataUrl?: string;
   reminderEnabled?: boolean;
   customerUserId?: string;
   sourceActivityId?: string;

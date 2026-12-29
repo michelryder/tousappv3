@@ -12,15 +12,14 @@ import {
   Lock,
   LogOut,
   MessageCircle,
+  MoreHorizontal,
   Moon,
   Plus,
-  Pencil,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Store,
   Sun,
-  Trash2,
   Upload,
   Wrench,
   X,
@@ -146,6 +145,7 @@ export function SettingsView({
   // Quick new product form
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [openProductMenuId, setOpenProductMenuId] = useState<string | null>(null);
   const [newProdName, setNewProdName] = useState('');
   const [newProdDesc, setNewProdDesc] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('12000');
@@ -1150,42 +1150,6 @@ export function SettingsView({
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditingProductId(p.id);
-                          setNewProdName(p.name);
-                          setNewProdDesc(p.description);
-                          setNewProdPrice(String(p.price));
-                          setNewProdStock(String(p.stock));
-                          setNewProdCategory(p.category || 'General');
-                          setNewProdSizes(p.sizes?.join(', ') || '');
-                          setNewProdImages(productGallery);
-                          setShowAddProduct(true);
-                        }}
-                        className="min-h-[38px] px-3 rounded-xl bg-[#F4F3FA] dark:bg-[#1E1C2E] text-xs font-semibold text-[#45415E] dark:text-[#CFCBE0] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Eliminar "${p.name}" del catálogo?`)) {
-                            onDeleteProduct(myBusiness.id, p.id);
-                            if (editingGalleryProductId === p.id) setEditingGalleryProductId(null);
-                            if (editingProductId === p.id) {
-                              setEditingProductId(null);
-                              setShowAddProduct(false);
-                            }
-                          }
-                        }}
-                        aria-label={`Eliminar ${p.name}`}
-                        className="min-h-[38px] px-3 rounded-xl bg-red-50 dark:bg-red-950/30 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Eliminar
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => setEditingGalleryProductId(p.id)}
                         className="min-h-[38px] px-3 rounded-xl bg-[#F4F3FA] dark:bg-[#1E1C2E] text-xs font-semibold text-[#45415E] dark:text-[#CFCBE0] hover:bg-[#ECEAF7] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                       >
@@ -1223,6 +1187,56 @@ export function SettingsView({
                           }
                           className="w-28 min-h-[38px] px-3 rounded-xl bg-[#F4F3FA] dark:bg-[#1C1A2A] border border-[#E2DFEE] dark:border-[#2C2842] text-sm font-mono text-right tabular-nums outline-none focus:border-[#5B3DF5]"
                         />
+                      </div>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          aria-label={`Más opciones para ${p.name}`}
+                          aria-expanded={openProductMenuId === p.id}
+                          onClick={() => setOpenProductMenuId((current) => current === p.id ? null : p.id)}
+                          className="min-h-[38px] min-w-[38px] rounded-xl bg-[#F4F3FA] dark:bg-[#1E1C2E] text-[#45415E] dark:text-[#CFCBE0] inline-flex items-center justify-center cursor-pointer"
+                        >
+                          <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+                        </button>
+                        {openProductMenuId === p.id && (
+                          <div className="absolute right-0 top-full z-20 mt-1 w-40 rounded-xl border border-[#E6E4F0] dark:border-[#2C2842] bg-white dark:bg-[#141320] p-1.5 shadow-xl">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProductId(p.id);
+                                setNewProdName(p.name);
+                                setNewProdDesc(p.description);
+                                setNewProdPrice(String(p.price));
+                                setNewProdStock(String(p.stock));
+                                setNewProdCategory(p.category || 'General');
+                                setNewProdSizes(p.sizes?.join(', ') || '');
+                                setNewProdImages(productGallery);
+                                setShowAddProduct(true);
+                                setOpenProductMenuId(null);
+                              }}
+                              className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#45415E] dark:text-[#CFCBE0] hover:bg-[#F4F3FA] dark:hover:bg-[#1E1C2E] cursor-pointer"
+                            >
+                              Editar producto
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenProductMenuId(null);
+                                if (window.confirm(`¿Eliminar "${p.name}" del catálogo?`)) {
+                                  onDeleteProduct(myBusiness.id, p.id);
+                                  if (editingGalleryProductId === p.id) setEditingGalleryProductId(null);
+                                  if (editingProductId === p.id) {
+                                    setEditingProductId(null);
+                                    setShowAddProduct(false);
+                                  }
+                                }
+                              }}
+                              className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                            >
+                              Eliminar producto
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

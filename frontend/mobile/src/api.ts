@@ -128,6 +128,13 @@ interface RawServerActivity {
   status: string;
   createdAt?: string | number;
   dateLabel?: string;
+  depositAmount?: number;
+  paymentNotified?: boolean;
+  depositReceived?: boolean;
+  paymentReceived?: boolean;
+  paymentMethodLabel?: string;
+  receiptFileName?: string;
+  receiptDataUrl?: string;
 }
 
 function normalizeServerChat(raw: RawServerChat): ChatThread {
@@ -167,6 +174,13 @@ export function normalizeMobileActivity(raw: RawServerActivity): ActivityItem {
     amount: typeof raw.amount === 'number' ? raw.amount : raw.totalAmount || 0,
     status: raw.status,
     createdAt: raw.dateLabel || (typeof raw.createdAt === 'string' ? raw.createdAt : 'Hoy'),
+    depositAmount: raw.depositAmount,
+    paymentNotified: raw.paymentNotified,
+    depositReceived: raw.depositReceived,
+    paymentReceived: raw.paymentReceived,
+    paymentMethodLabel: raw.paymentMethodLabel,
+    receiptFileName: raw.receiptFileName,
+    receiptDataUrl: raw.receiptDataUrl,
   };
 }
 
@@ -216,6 +230,13 @@ function serializeActivityForServer(item: ActivityItem) {
     summary: item.title,
     totalAmount: item.amount,
     status: item.status,
+    depositAmount: item.depositAmount,
+    paymentNotified: item.paymentNotified,
+    depositReceived: item.depositReceived,
+    paymentReceived: item.paymentReceived,
+    paymentMethodLabel: item.paymentMethodLabel,
+    receiptFileName: item.receiptFileName,
+    receiptDataUrl: item.receiptDataUrl,
     createdAt: Date.now(),
     dateLabel: item.createdAt,
   };

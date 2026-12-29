@@ -8,9 +8,10 @@ interface ActivityScreenProps {
   activity: ActivityItem[];
   isMerchant: boolean;
   onUpdateStatus: (activityId: string, status: string) => void;
+  onReceivePayment: (activityId: string, paymentType: 'deposit' | 'full') => void;
 }
 
-export function ActivityScreen({ theme, activity, isMerchant, onUpdateStatus }: ActivityScreenProps) {
+export function ActivityScreen({ theme, activity, isMerchant, onUpdateStatus, onReceivePayment }: ActivityScreenProps) {
   const sales = activity.filter((item) => item.direction === 'venta');
   const visibleActivity = isMerchant ? sales : activity.filter((item) => item.direction === 'compra');
   const totalAmount = visibleActivity.reduce((acc, item) => acc + (item.amount || 0), 0);
@@ -57,6 +58,18 @@ export function ActivityScreen({ theme, activity, isMerchant, onUpdateStatus }: 
             <Text style={{ fontSize: 12, color: theme.textMuted, marginTop: 2 }}>
               {item.businessName} · {item.createdAt}
             </Text>
+            {(item.paymentNotified || item.depositReceived || item.paymentReceived || item.receiptFileName) && (
+              <Text style={{ fontSize: 12, color: item.paymentNotified ? theme.warning : theme.success, marginTop: 8, fontWeight: '600' }}>
+                {item.paymentNotified
+                  ? `El cliente avisó una transferencia${item.paymentMethodLabel ? ` (${item.paymentMethodLabel})` : ''}`
+                  : item.paymentReceived
+                    ? 'Pago completo recibido'
+                    : item.depositReceived
+                      ? 'Seña recibida'
+                      : 'Comprobante adjunto'}
+                {item.receiptFileName ? ` · ${item.receiptFileName}` : ''}
+              </Text>
+            )}
             <View style={styles.rowBetween}>
               <Text style={{ fontSize: 12, color: theme.textMuted, flex: 1, marginTop: 6 }}>
                 {item.detail}
@@ -72,14 +85,24 @@ export function ActivityScreen({ theme, activity, isMerchant, onUpdateStatus }: 
                 >
                   {item.status}
                 </Text>
+                {isMerchant && item.direction === 'venta' && item.paymentNotified && !item.paymentReceived && (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {item.depositAmount && item.depositAmount < item.amount && !item.depositReceived && (
+                      <Text onPress={() => onReceivePayment(item.id, 'deposit')} style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>Recibir seña</Text>
+                    )}
+                    <Text onPress={() => onReceivePayment(item.id, 'full')} style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>Recibir pago completo</Text>
+                  </View>
+                )}
                 {isMerchant && item.direction === 'venta' && item.status === 'Pendiente' && (
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Text onPress={() => onUpdateStatus(item.id, 'Aceptado')} style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>Aceptar</Text>
                     <Text onPress={() => onUpdateStatus(item.id, 'Rechazado')} style={{ color: theme.danger, fontSize: 12, fontWeight: '700' }}>Rechazar</Text>
                   </View>
                 )}
                 {isMerchant && item.direction === 'venta' && item.status === 'Aceptado' && (
-                  <Text onPress={() => onUpdateStatus(item.id, 'Entregado')} style={{ color: theme.success, fontSize: 12, fontWeight: '700' }}>Marcar entregado</Text>
+                  <Text onPress={() => onUpdateStatus(item.id, 'En proceso')} style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>{item.kind === 'turno' ? 'Iniciar servicio' : 'Pasar a en proceso'}</Text>
+                )}
+                {isMerchant && item.direction === 'venta' && item.status === 'En proceso' && (
+                  <Text onPress={() => onUpdateStatus(item.id, 'Entregado')} style={{ color: theme.success, fontSize: 12, fontWeight: '700' }}>{item.kind === 'turno' ? 'Marcar servicio realizado' : 'Marcar entregado'}</Text>
                 )}
               </View>
             </View>

@@ -127,6 +127,22 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [user, businesses, chats, activity]);
 
+  useEffect(() => {
+    if (user?.accountType !== 'Comercio') return;
+    let active = true;
+    const refreshSales = async () => {
+      const result = await mobileApi.bootstrap();
+      if (!active || !result.ok) return;
+      const sales = result.data.activity.filter((item) => item.direction === 'venta');
+      setActivity((current) => [...sales, ...current.filter((item) => item.direction !== 'venta')]);
+    };
+    const timer = setInterval(() => { void refreshSales(); }, 4000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [user?.accountType]);
+
   const myBusiness = useMemo(
     () => (user?.accountType === 'Comercio' && user.businessId
       ? businesses.find((business) => business.id === user.businessId) ?? null
@@ -308,6 +324,17 @@ export default function App() {
               isMerchant={user.accountType === 'Comercio' && Boolean(user.businessId)}
               onUpdateStatus={(activityId, status) =>
                 setActivity((current) => current.map((item) => item.id === activityId ? { ...item, status } : item))
+              }
+              onReceivePayment={(activityId, paymentType) =>
+                setActivity((current) => current.map((item) => item.id === activityId
+                  ? {
+                      ...item,
+                      status: 'Aceptado',
+                      paymentNotified: false,
+                      depositReceived: item.depositReceived || paymentType === 'deposit' || paymentType === 'full',
+                      paymentReceived: item.paymentReceived || paymentType === 'full',
+                    }
+                  : item))
               }
             />
           )}

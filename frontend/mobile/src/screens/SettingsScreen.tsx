@@ -16,6 +16,7 @@ import {
   ImagePlus,
   Lock,
   LogOut,
+  MoreHorizontal,
   Pencil,
   Plus,
   ShieldCheck,
@@ -73,6 +74,7 @@ export function SettingsScreen({
   const [prodDesc, setProdDesc] = useState('');
   const [prodImages, setProdImages] = useState<string[]>([]);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [openProductMenuId, setOpenProductMenuId] = useState<string | null>(null);
   const [showBulk, setShowBulk] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -349,19 +351,34 @@ export function SettingsScreen({
 
         <View style={{ gap: 8, marginTop: 10 }}>
           {myBusiness.products.map((product) => (
-            <View
-              key={product.id}
-              style={[styles.rowBetween, { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, gap: 10 }]}
-            >
+            <React.Fragment key={product.id}>
+              <View
+                style={[styles.rowBetween, { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, gap: 10 }]}
+              >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>
                   {product.name}
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 11 }}>
-                  {product.category} · ${product.price.toLocaleString('es-AR')} · Stock {product.stock}
+                  {product.category} · Stock {product.stock}
                 </Text>
               </View>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
+                  ${product.price.toLocaleString('es-AR')}
+                </Text>
+                <TouchableOpacity
+                  accessibilityLabel={`Más opciones para ${product.name}`}
+                  accessibilityState={{ expanded: openProductMenuId === product.id }}
+                  onPress={() => setOpenProductMenuId((current) => current === product.id ? null : product.id)}
+                  style={[styles.secondaryBtn, { backgroundColor: theme.surfaceAlt, paddingHorizontal: 8 }]}
+                >
+                  <MoreHorizontal size={18} color={theme.text} />
+                </TouchableOpacity>
+              </View>
+              </View>
+            {openProductMenuId === product.id && (
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 6, paddingBottom: 8 }}>
                 <TouchableOpacity
                   accessibilityLabel={`Editar ${product.name}`}
                   onPress={() => {
@@ -372,6 +389,7 @@ export function SettingsScreen({
                     setProdStock(String(product.stock));
                     setProdDesc(product.description);
                     setProdImages(product.images?.length ? product.images : product.image ? [product.image] : []);
+                    setOpenProductMenuId(null);
                     scrollRef.current?.scrollTo({ y: 0, animated: true });
                   }}
                   style={[styles.secondaryBtn, { backgroundColor: theme.primarySoft }]}
@@ -391,6 +409,7 @@ export function SettingsScreen({
                         style: 'destructive',
                         onPress: () => {
                           onDeleteProduct(product.id);
+                          setOpenProductMenuId(null);
                           if (editingProductId === product.id) {
                             setEditingProductId(null);
                             setProdName('');
@@ -407,7 +426,8 @@ export function SettingsScreen({
                   <Text style={{ color: '#B91C1C', fontSize: 11, fontWeight: '700' }}>Eliminar</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            )}
+            </React.Fragment>
           ))}
           {myBusiness.products.length === 0 && (
             <Text style={{ color: theme.textMuted, fontSize: 12, paddingVertical: 8 }}>
