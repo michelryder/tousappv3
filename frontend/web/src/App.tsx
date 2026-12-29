@@ -229,7 +229,7 @@ export default function App() {
         .syncWorkspace({
           businesses,
           chats,
-          activity,
+          activity: activity.map(({ receiptDataUrl: _receiptDataUrl, ...item }) => item),
           contacts,
           favorites,
           securityNotices,

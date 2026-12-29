@@ -236,7 +236,6 @@ function serializeActivityForServer(item: ActivityItem) {
     paymentReceived: item.paymentReceived,
     paymentMethodLabel: item.paymentMethodLabel,
     receiptFileName: item.receiptFileName,
-    receiptDataUrl: item.receiptDataUrl,
     createdAt: Date.now(),
     dateLabel: item.createdAt,
   };

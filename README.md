@@ -88,7 +88,7 @@ Configurar `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_WS_URL` en `frontend/mobile/.env
 También se puede iniciar Expo y el backend completo en Docker. Crear `frontend/mobile/.env` desde su `.env.example`, reemplazar `192.168.1.20` por la IP LAN de la computadora, y configurar `APP_BIND_ADDRESS=0.0.0.0` en el `.env` de la raíz. Luego ejecutar desde la raíz:
 
 ```bash
-docker compose --env-file .env -f frontend/mobile/docker-compose.yml up -d --build
+docker compose --env-file .env -f docker-compose.yml -f frontend/mobile/docker-compose.yml up -d --build
 ```
 
 Expo queda disponible en el puerto `8081`; la web y API en `3000`. En un emulador Android, configurar las URLs de API y WebSocket con `http://10.0.2.2:3000` y `ws://10.0.2.2:3000`. Para volver al stack web/backend solamente, detener el anterior y ejecutar `docker compose up -d --build`.
@@ -173,7 +173,7 @@ Las cuentas de demostración son `ana.seed@example.test` y `bruno.seed@example.t
 | `npm test` | Ejecutar pruebas existentes |
 | `docker compose down` | Detener servicios sin borrar volúmenes |
 | `docker compose --env-file .env -f backend/docker-compose.yml up -d --build` | Iniciar backend, web, PostgreSQL y Redis |
-| `docker compose --env-file .env -f frontend/mobile/docker-compose.yml up -d --build` | Iniciar backend, web, PostgreSQL, Redis y Expo |
+| `docker compose --env-file .env -f docker-compose.yml -f frontend/mobile/docker-compose.yml up -d --build` | Iniciar backend, web, PostgreSQL, Redis y Expo |
 
 Los datos de PostgreSQL y la app viven en volúmenes Docker. `docker compose down -v` también elimina esos volúmenes y borra sus datos.
 
