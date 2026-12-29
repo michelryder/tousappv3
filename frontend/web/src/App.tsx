@@ -2039,6 +2039,7 @@ export default function App() {
               dataSaverMode={dataSaverMode}
               onToggleFavorite={handleToggleFavorite}
               onOpenBusiness={(id) => setOpenBusinessId(id)}
+              onMessageBusiness={(business) => { void handleOpenOrCreateChatForBusiness(business); }}
             />
           )}
 

@@ -6,6 +6,7 @@ import {
   Coffee,
   Globe,
   Heart,
+  MessageCircle,
   MapPin,
   Search,
   Star,
@@ -22,6 +23,7 @@ interface SearchViewProps {
   dataSaverMode: boolean;
   onToggleFavorite: (businessId: string) => void;
   onOpenBusiness: (businessId: string) => void;
+  onMessageBusiness: (business: Business) => void;
 }
 
 type QuickFilter = 'todos' | 'hoy' | 'urgencias' | 'turnos' | 'desayuno';
@@ -32,6 +34,7 @@ export function SearchView({
   dataSaverMode,
   onToggleFavorite,
   onOpenBusiness,
+  onMessageBusiness,
 }: SearchViewProps) {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'cerca' | 'global'>('global');
@@ -319,6 +322,14 @@ export function SearchView({
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onMessageBusiness(biz)}
+                      className="min-h-[40px] px-3 rounded-xl inline-flex items-center gap-1.5 bg-[#F4F3FA] text-[#5B3DF5] dark:bg-[#1D1B2B] dark:text-[#C4B5FD] text-xs font-semibold whitespace-nowrap hover:bg-[#ECE9FF] dark:hover:bg-[#29243D] transition-colors cursor-pointer"
+                    >
+                      <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                      Mensaje
+                    </button>
                     <button
                       type="button"
                       onClick={() => onToggleFavorite(biz.id)}
