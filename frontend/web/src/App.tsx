@@ -127,6 +127,8 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       return (
         host.startsWith('admin.') ||
+        window.location.pathname === '/admin' ||
+        window.location.pathname.startsWith('/admin/') ||
         hash === '#admin' ||
         hash.startsWith('#admin/') ||
         params.get('panel') === 'admin'
@@ -152,6 +154,8 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       setIsAdminRoute(
         host.startsWith('admin.') ||
+          window.location.pathname === '/admin' ||
+          window.location.pathname.startsWith('/admin/') ||
           hash === '#admin' ||
           hash.startsWith('#admin/') ||
           params.get('panel') === 'admin',
@@ -261,6 +265,9 @@ export default function App() {
     try {
       if (window.location.hash.toLowerCase().startsWith('#admin')) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) {
+        window.history.replaceState(null, '', '/');
       }
     } catch {
       // ignore
@@ -1164,6 +1171,15 @@ export default function App() {
     days: number,
     hasPlan: boolean,
   ) => {
+    if (
+      !isUserAuthenticated ||
+      userAccountType !== 'Comercio' ||
+      myBusinessId !== target.businessId
+    ) {
+      setPromoteTarget(null);
+      notify('Solo el dueño del comercio puede administrar sus destacados.');
+      return;
+    }
     setBusinesses((prev) =>
       prev.map((b) => {
         if (b.id !== target.businessId) return b;
@@ -1202,6 +1218,15 @@ export default function App() {
   };
 
   const handleRemoveFeatured = (target: FeaturedTarget) => {
+    if (
+      !isUserAuthenticated ||
+      userAccountType !== 'Comercio' ||
+      myBusinessId !== target.businessId
+    ) {
+      setPromoteTarget(null);
+      notify('Solo el dueño del comercio puede administrar sus destacados.');
+      return;
+    }
     setBusinesses((prev) =>
       prev.map((b) => {
         if (b.id !== target.businessId) return b;
@@ -1657,7 +1682,6 @@ export default function App() {
           onClearAliasAlert={handleClearAliasAlert}
           onOpenBusinessInApp={(businessId) => {
             exitExternalAdmin();
-            setIsUserAuthenticated(true);
             setActiveTab('buscar');
             setOpenBusinessId(businessId);
           }}
@@ -1984,6 +2008,9 @@ export default function App() {
       {openBusiness && (
         <BusinessModal
           business={openBusiness}
+          canManageBusiness={Boolean(
+            isUserAuthenticated && userAccountType === 'Comercio' && myBusinessId === openBusiness.id,
+          )}
           isFavorite={favorites.includes(openBusiness.id)}
           canReview={canReviewBusiness(openBusiness.id)}
           onClose={() => setOpenBusinessId(null)}

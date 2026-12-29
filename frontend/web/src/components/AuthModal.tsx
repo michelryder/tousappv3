@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { isValidPhone } from '../utils/authValidation';
+import { InternationalPhoneInput } from './InternationalPhoneInput';
 
 interface AuthModalProps {
   currentPhone: string;
@@ -143,16 +144,13 @@ export function AuthModal({
                 <span className="text-xs font-medium text-[#45415E] dark:text-[#CFCBE0]">
                   Número de celular (con código de país/área)
                 </span>
-                <input
-                  type="tel"
-                  autoComplete="tel"
+                <InternationalPhoneInput
                   value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
+                  onChange={(value) => {
+                    setPhone(value);
                     setErrorMsg('');
                   }}
-                  placeholder="+54 9 11 1234-5678"
-                  className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#F6F5FB] dark:bg-[#1B1929] border border-[#E2DFEE] dark:border-[#2C2842] text-sm tabular-nums outline-none focus:border-[#5B3DF5]"
+                  autoComplete="tel"
                 />
               </label>
 

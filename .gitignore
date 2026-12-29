@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+dist-server/
+/data/
+frontend/mobile/.expo/
+frontend/mobile/android/
+frontend/mobile/ios/

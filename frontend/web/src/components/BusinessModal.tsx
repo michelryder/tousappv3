@@ -26,6 +26,7 @@ const REVIEW_TOPICS = ['Puntualidad', 'Prolijidad', 'Calidad', 'Precio claro'];
 
 interface BusinessModalProps {
   business: Business;
+  canManageBusiness: boolean;
   isFavorite: boolean;
   canReview: boolean;
   onClose: () => void;
@@ -43,6 +44,7 @@ interface BusinessModalProps {
 
 export function BusinessModal({
   business,
+  canManageBusiness,
   isFavorite,
   canReview,
   onClose,
@@ -352,9 +354,11 @@ export function BusinessModal({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                 <p className="text-xs text-[#6B6782] dark:text-[#9D98B5]">
-                  Elegí destacar un producto puntual, sus servicios o todo el comercio.
+                  {canManageBusiness
+                    ? 'Elegí destacar un producto, servicio o todo el comercio.'
+                    : 'Explorá los productos y servicios disponibles en este comercio.'}
                 </p>
-                <button
+                {canManageBusiness && <button
                   type="button"
                   onClick={() =>
                     onOpenPromote({
@@ -367,7 +371,7 @@ export function BusinessModal({
                 >
                   <Store className="w-3.5 h-3.5" aria-hidden="true" />
                   {business.featured ? 'Comercio destacado' : 'Destacar todo el comercio'}
-                </button>
+                </button>}
               </div>
 
               {business.products.map((prod) => {
@@ -478,7 +482,7 @@ export function BusinessModal({
                         {formatARS(prod.price)}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <button
+                        {canManageBusiness && <button
                           type="button"
                           onClick={() =>
                             onOpenPromote({
@@ -496,7 +500,7 @@ export function BusinessModal({
                         >
                           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                           {prod.featured ? 'Destacado' : 'Destacar'}
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           onClick={() => onAddToCart(business, prod, chosenSize)}
@@ -517,9 +521,9 @@ export function BusinessModal({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                 <p className="text-xs text-[#6B6782] dark:text-[#9D98B5]">
-                  Servicios ofrecidos por {business.name}. Podés consultarlos por chat o destacarlos.
+                  Servicios ofrecidos por {business.name}. Podés consultarlos por chat.
                 </p>
-                <button
+                {canManageBusiness && <button
                   type="button"
                   onClick={() =>
                     onOpenPromote({
@@ -532,7 +536,7 @@ export function BusinessModal({
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   Destacar servicios
-                </button>
+                </button>}
               </div>
 
               {business.services.map((srv) => (
@@ -570,7 +574,7 @@ export function BusinessModal({
                       {formatARS(srv.price)}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
+                      {canManageBusiness && <button
                         type="button"
                         onClick={() =>
                           onOpenPromote({
@@ -588,7 +592,7 @@ export function BusinessModal({
                       >
                         <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                         {srv.featured ? 'Destacado' : 'Destacar'}
-                      </button>
+                      </button>}
                       <button
                         type="button"
                         onClick={() => onConsultService(business, srv)}

@@ -54,6 +54,26 @@ npm run prisma:validate
 npm run db:migrate
 ```
 
+## Datos de demostración y tests
+
+Los seeders cargan casos aislados para persona, comercio, mensajería, pedidos, verificación, facturación, moderación y auditoría admin. El escenario `all` carga todos los casos y se puede volver a ejecutar sin duplicarlos.
+
+```bash
+npm run seed -- --scenario all
+npm run seed -- --scenario pedido
+npm test
+```
+
+El seeder local escribe en `DATA_DIR` (por defecto `data/`). Las cuentas demo usan `ana.seed@example.test` y `bruno.seed@example.test`, ambas con contraseña `TousAppDemo2026!`. No genera sesiones de administrador ni modifica credenciales admin.
+
+Para cargar los datos en PostgreSQL local con Docker, detené primero la app para evitar que su estado en memoria sobrescriba la semilla; luego cargá y volvé a iniciar:
+
+```bash
+docker compose stop app
+npm run seed:postgres -- --scenario all
+docker compose start app
+```
+
 ## Comandos
 
 - `npm run dev`: backend y web en modo desarrollo.

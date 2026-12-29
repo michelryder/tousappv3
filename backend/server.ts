@@ -1306,9 +1306,11 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
             id: prev.id,
             slug: prev.slug,
             verified: prev.verified,
-            featured: prev.featured,
-            featuredDays: prev.featuredDays,
-            featuredPlanLabel: prev.featuredPlanLabel,
+            featured: Boolean(incomingOwn.featured),
+            featuredDays: incomingOwn.featured
+              ? Math.max(1, Math.min(90, Number(incomingOwn.featuredDays) || 7))
+              : undefined,
+            featuredPlanLabel: incomingOwn.featured ? 'Publicidad' : undefined,
           };
         });
       }
@@ -1456,7 +1458,7 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
     const db = loadDb();
     const envPass = getConfiguredAdminPasscode();
     res.json({
-      configured: Boolean(envPass || db.adminAuth.hash),
+      configured: Boolean(envPass || db.adminAuth.hash || IS_PROD),
       envOverride: Boolean(envPass),
       adminEmail: getAuthorizedAdminEmail(),
     });
@@ -1470,6 +1472,10 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
       return;
     }
     const envPass = getConfiguredAdminPasscode();
+    if (IS_PROD) {
+      res.status(403).json({ error: 'En producción configurá ADMIN_PASSCODE antes de habilitar el acceso admin.' });
+      return;
+    }
     if (envPass) {
       res.status(409).json({ error: 'La clave de administrador ya está definida por entorno.' });
       return;
@@ -1649,13 +1655,21 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
       return;
     }
 
-    if (req.body?.toggleDoc && ['identity', 'taxProof', 'aliasOwnership'].includes(req.body.toggleDoc)) {
+    if (req.body?.toggleDoc && !['identity', 'taxProof', 'aliasOwnership'].includes(req.body.toggleDoc)) {
+      res.status(400).json({ error: 'Documento inválido.' });
+      return;
+    }
+    if (req.body?.toggleDoc) {
       const k = req.body.toggleDoc as 'identity' | 'taxProof' | 'aliasOwnership';
       vReq.docsChecked[k] = !vReq.docsChecked[k];
     }
 
     if (req.body?.status) {
       const status = req.body.status as VerificationStatus;
+      if (!['Pendiente', 'Aprobada', 'Corrección pedida', 'Rechazada'].includes(status)) {
+        res.status(400).json({ error: 'Estado de verificación inválido.' });
+        return;
+      }
       vReq.status = status;
       if (typeof req.body.note === 'string') vReq.reviewerNote = req.body.note.slice(0, 400);
       const biz = db.businesses.find((b) => b.id === vReq.businessId);
@@ -1684,6 +1698,10 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
       return;
     }
     const status = req.body?.status as ReportStatus;
+    if (!['Abierta', 'En revisión', 'Resuelta', 'Descartada'].includes(status)) {
+      res.status(400).json({ error: 'Estado de reporte inválido.' });
+      return;
+    }
     rep.status = status;
     if (typeof req.body?.note === 'string') rep.resolutionNote = req.body.note.slice(0, 400);
     appendAudit(
@@ -1707,6 +1725,10 @@ export async function createApp({ serveStatic = true }: { serveStatic?: boolean 
       return;
     }
     const status = req.body?.status as BillingStatus;
+    if (!['Pendiente', 'Aprobado', 'Rechazado'].includes(status)) {
+      res.status(400).json({ error: 'Estado de pago inválido.' });
+      return;
+    }
     rec.status = status;
     if (status === 'Aprobado') {
       if (rec.planId) db.businessPlans[rec.businessId] = rec.planId;

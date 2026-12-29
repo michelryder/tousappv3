@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Eye, EyeOff, ShieldCheck, Smartphone } from 'lucide-react-native';
 import { APP_DOMAIN, mobileApi, saveStoredToken } from '../api';
+import { InternationalPhoneInput } from '../components/InternationalPhoneInput';
 import { ThemeColors } from '../theme';
 import {
   Business,
@@ -31,12 +32,6 @@ interface AuthScreenProps {
 }
 
 type AuthStep = 'form' | 'claim' | 'login-sms' | 'register-sms';
-
-function sanitizeE164Input(val: string): string {
-  const cleaned = val.replace(/[^\d+]/g, '');
-  if (!cleaned) return '';
-  return cleaned.startsWith('+') ? cleaned : `+${cleaned.replace(/\+/g, '')}`;
-}
 
 export function AuthScreen({ theme, businesses, onAuthenticated }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -622,17 +617,14 @@ export function AuthScreen({ theme, businesses, onAuthenticated }: AuthScreenPro
                     <Text style={[styles.label, { color: theme.textMuted }]}>
                       Número de teléfono (formato E.164)
                     </Text>
-                    <TextInput
-                      style={inputStyle}
+                    <InternationalPhoneInput
                       value={loginPhone}
-                      onChangeText={(val) => setLoginPhone(sanitizeE164Input(val))}
-                      keyboardType="phone-pad"
-                      autoComplete="tel"
-                      placeholder="+5491112345678"
-                      placeholderTextColor={theme.textMuted}
+                      onChange={setLoginPhone}
+                      theme={theme}
+                      inputStyle={inputStyle}
                     />
                     <Text style={[styles.helper, { color: theme.textMuted }]}>
-                      Usá código de país + área + número sin espacios. Ej. +5491112345678
+                      Elegí tu país e ingresá el código de área y número.
                     </Text>
 
                     {error ? (
@@ -679,17 +671,14 @@ export function AuthScreen({ theme, businesses, onAuthenticated }: AuthScreenPro
                 <Text style={[styles.label, { color: theme.textMuted }]}>
                   Teléfono (formato E.164)
                 </Text>
-                <TextInput
-                  style={inputStyle}
+                <InternationalPhoneInput
                   value={phone}
-                  onChangeText={(val) => setPhone(sanitizeE164Input(val))}
-                  keyboardType="phone-pad"
-                  autoComplete="tel"
-                  placeholder="+5491112345678"
-                  placeholderTextColor={theme.textMuted}
+                  onChange={setPhone}
+                  theme={theme}
+                  inputStyle={inputStyle}
                 />
                 <Text style={[styles.helper, { color: theme.textMuted }]}>
-                  Te enviaremos un código SMS de 6 dígitos. Ej. +5491112345678
+                  Elegí tu país. Te enviaremos un código SMS al número indicado.
                 </Text>
 
                 <Text style={[styles.label, { color: theme.textMuted }]}>Correo electrónico</Text>

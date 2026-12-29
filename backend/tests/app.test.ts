@@ -38,6 +38,8 @@ before(async () => {
       PORT: String(port),
       DATA_DIR: dataDir,
       APP_DOMAIN: 'localhost',
+      ADMIN_EMAIL: 'admin@example.test',
+      ADMIN_PASSCODE: '',
       DATABASE_URL: '',
       DIRECT_URL: '',
       REDIS_URL: '',
@@ -100,6 +102,33 @@ test('crear un chat requiere sesión', async () => {
     body: JSON.stringify({ businessId: 'biz-test' }),
   });
   assert.equal(response.status, 401);
+});
+
+test('el dashboard y sus datos requieren rol admin, una sesión de usuario no alcanza', async () => {
+  const user = await registerAccount({
+    name: 'Usuario de prueba', phone: '+5491112345099', email: 'role-user@example.test', accountType: 'Persona',
+  });
+  const denied = await fetch(`${baseUrl}/api/admin/overview`, {
+    headers: { authorization: `Bearer ${user.token}` },
+  });
+  assert.equal(denied.status, 401);
+
+  const bootstrap = await fetch(`${baseUrl}/api/admin/bootstrap`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@example.test', password: 'password-admin-test' }),
+  });
+  const admin = await bootstrap.json() as { token?: string };
+  assert.equal(bootstrap.status, 201);
+  assert.ok(admin.token);
+
+  const allowed = await fetch(`${baseUrl}/api/admin/overview`, {
+    headers: { authorization: `Bearer ${admin.token}` },
+  });
+  assert.equal(allowed.status, 200);
+  const userRouteWithAdminToken = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { authorization: `Bearer ${admin.token}` },
+  });
+  assert.equal(userRouteWithAdminToken.status, 401);
 });
 
 async function registerAccount(options: {
@@ -193,7 +222,12 @@ test('contactos y pedidos quedan aislados y solo el comercio dueño administra s
     body: JSON.stringify({ businesses: [business] }),
   });
   assert.equal(ownerCatalogResponse.status, 200);
-  const maliciousBusiness = { ...business, products: [{ ...product, featured: true }] };
+  const maliciousBusiness = {
+    ...business,
+    featured: true,
+    featuredDays: 90,
+    products: [{ ...product, featured: true }],
+  };
   const buyerSyncResponse = await fetch(`${baseUrl}/api/workspace/sync`, {
     method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${buyer.token}` },
     body: JSON.stringify({ contacts: [buyerContact], businesses: [maliciousBusiness] }),
@@ -205,7 +239,8 @@ test('contactos y pedidos quedan aislados y solo el comercio dueño administra s
   });
   const beforeOrder = await publicBootstrap.json() as { contacts: unknown[]; activity: Array<Record<string, unknown>>; businesses: Array<Record<string, unknown>> };
   assert.deepEqual(beforeOrder.contacts, [buyerContact]);
-  const publicBusiness = beforeOrder.businesses.find((item) => item.id === businessId) as { products: Array<{ featured: boolean }> };
+  const publicBusiness = beforeOrder.businesses.find((item) => item.id === businessId) as { featured: boolean; products: Array<{ featured: boolean }> };
+  assert.equal(publicBusiness.featured, false);
   assert.equal(publicBusiness.products[0]?.featured, false);
 
   const orderResponse = await fetch(`${baseUrl}/api/orders`, {
@@ -236,7 +271,7 @@ test('contactos y pedidos quedan aislados y solo el comercio dueño administra s
     method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${owner.token}` },
     body: JSON.stringify({
       activity: [{ ...sale, status: 'Aceptado' }],
-      businesses: [{ ...business, products: [{ ...product, featured: true }] }],
+      businesses: [{ ...business, featured: true, featuredDays: 7, products: [{ ...product, featured: true }] }],
     }),
   });
   const afterBuyerResponse = await fetch(`${baseUrl}/api/bootstrap`, {
@@ -247,8 +282,11 @@ test('contactos y pedidos quedan aislados y solo el comercio dueño administra s
   const afterPublicResponse = await fetch(`${baseUrl}/api/bootstrap`, {
     headers: { authorization: `Bearer ${buyer.token}` },
   });
-  const afterPublic = await afterPublicResponse.json() as { businesses: Array<{ id: string; products: Array<{ featured: boolean }> }> };
-  assert.equal(afterPublic.businesses.find((item) => item.id === businessId)?.products[0]?.featured, true);
+  const afterPublic = await afterPublicResponse.json() as { businesses: Array<{ id: string; featured: boolean; featuredDays?: number; products: Array<{ featured: boolean }> }> };
+  const afterFeaturedOwnerSync = afterPublic.businesses.find((item) => item.id === businessId);
+  assert.equal(afterFeaturedOwnerSync?.featured, true);
+  assert.equal(afterFeaturedOwnerSync?.featuredDays, 7);
+  assert.equal(afterFeaturedOwnerSync?.products[0]?.featured, true);
 });
 
 test('los mensajes se cifran y el tag detecta alteraciones', () => {

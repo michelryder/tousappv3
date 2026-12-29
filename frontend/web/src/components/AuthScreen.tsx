@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AccountType, Business } from '../types';
 import { api } from '../utils/api';
+import { InternationalPhoneInput } from './InternationalPhoneInput';
 import {
   isValidEmail,
   isValidPhone,
@@ -640,35 +641,33 @@ export function AuthScreen({
                       <span className="text-xs font-medium text-[#45415E] dark:text-[#CFCBE0]">
                         {loginMethod === 'sms' ? 'Número de teléfono' : 'Teléfono o correo electrónico'}
                       </span>
-                      <div className="relative">
-                        {loginMethod === 'sms' ? (
-                          <Smartphone
-                            className="w-4 h-4 text-[#7D7894] absolute left-3.5 top-1/2 -translate-y-1/2"
-                            aria-hidden="true"
-                          />
-                        ) : (
+                      {loginMethod === 'sms' ? (
+                        <InternationalPhoneInput
+                          value={loginIdentifier}
+                          onChange={(value) => {
+                            setLoginIdentifier(value);
+                            setLoginSmsSent(false);
+                            setErrorMsg('');
+                          }}
+                          autoComplete="tel"
+                          placeholder="Número de teléfono"
+                        />
+                      ) : (
+                        <div className="relative">
                           <Mail
                             className="w-4 h-4 text-[#7D7894] absolute left-3.5 top-1/2 -translate-y-1/2"
                             aria-hidden="true"
                           />
-                        )}
-                        <input
-                          type={loginMethod === 'sms' ? 'tel' : 'text'}
-                          autoComplete={loginMethod === 'sms' ? 'tel' : 'username'}
+                          <input
+                          type="text"
+                          autoComplete="username"
                           value={loginIdentifier}
-                          onChange={(e) => {
-                            setLoginIdentifier(e.target.value);
-                            setLoginSmsSent(false);
-                            setErrorMsg('');
-                          }}
-                          placeholder={
-                            loginMethod === 'sms'
-                              ? 'Ej. +54 9 11 1234-5678'
-                              : 'Ej. +54 9 11 1234-5678 o tu@correo.com.ar'
-                          }
+                          onChange={(e) => setLoginIdentifier(e.target.value)}
+                          placeholder="Tu correo electrónico"
                           className="w-full min-h-[46px] pl-10 pr-3.5 rounded-xl bg-[#F6F5FB] dark:bg-[#1B1929] border border-[#E2DFEE] dark:border-[#2C2842] text-sm outline-none focus:border-[#5B3DF5]"
                         />
-                      </div>
+                        </div>
+                      )}
                     </label>
 
                     {loginMethod === 'password' ? (
@@ -825,13 +824,10 @@ export function AuthScreen({
                         <span className="text-xs font-medium text-[#45415E] dark:text-[#CFCBE0]">
                           Número de teléfono
                         </span>
-                        <input
-                          type="tel"
-                          autoComplete="tel"
+                        <InternationalPhoneInput
                           value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+54 9 11 1234-5678"
-                          className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#F6F5FB] dark:bg-[#1B1929] border border-[#E2DFEE] dark:border-[#2C2842] text-sm tabular-nums outline-none focus:border-[#5B3DF5]"
+                          onChange={setPhone}
+                          autoComplete="tel"
                         />
                       </label>
 

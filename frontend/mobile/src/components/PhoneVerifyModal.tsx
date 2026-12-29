@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { ShieldCheck, Smartphone, X } from 'lucide-react-native';
 import { mobileApi } from '../api';
+import { InternationalPhoneInput } from './InternationalPhoneInput';
 import { ThemeColors } from '../theme';
 import { UserSession, isValidE164, normalizeToE164 } from '../types';
 
@@ -125,23 +126,14 @@ export function PhoneVerifyModal({
               </Text>
 
               <Text style={[styles.label, { color: theme.textMuted }]}>Número (E.164)</Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  { backgroundColor: theme.surfaceAlt, borderColor: theme.border, color: theme.text },
-                ]}
+              <InternationalPhoneInput
                 value={phone}
-                onChangeText={(val) => {
-                  const cleaned = val.replace(/[^\d+]/g, '');
-                  setPhone(cleaned.startsWith('+') ? cleaned : `+${cleaned.replace(/\+/g, '')}`);
-                }}
-                keyboardType="phone-pad"
-                autoComplete="tel"
-                placeholder="+5491112345678"
-                placeholderTextColor={theme.textMuted}
+                onChange={setPhone}
+                theme={theme}
+                inputStyle={[styles.input, { backgroundColor: theme.surfaceAlt, borderColor: theme.border, color: theme.text }]}
               />
               <Text style={[styles.helper, { color: theme.textMuted }]}>
-                Ejemplo Argentina: +5491112345678
+                Elegí tu país e ingresá el código de área y número.
               </Text>
 
               {error ? <Text style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
