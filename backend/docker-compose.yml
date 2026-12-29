@@ -1,0 +1,19 @@
+services:
+  postgis:
+    extends:
+      file: ../docker-compose.yml
+      service: postgis
+
+  redis:
+    extends:
+      file: ../docker-compose.yml
+      service: redis
+
+  app:
+    extends:
+      file: ../docker-compose.yml
+      service: app
+
+volumes:
+  postgis_data:
+  app_data:

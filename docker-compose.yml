@@ -20,6 +20,8 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--save", "60", "1"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -45,13 +47,13 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@localhost}
       ADMIN_PASSCODE: ${ADMIN_PASSCODE:-}
       CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
-      DATABASE_URL: ${DATABASE_URL:-postgresql://tousapp:tousapp_local_only@postgis:5432/tousapp?schema=public}
-      DIRECT_URL: ${DIRECT_URL:-postgresql://tousapp:tousapp_local_only@postgis:5432/tousapp?schema=public}
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://tousapp:tousapp_local_only@postgis:5432/tousapp?schema=public}
+      DIRECT_URL: ${DIRECT_URL_DOCKER:-postgresql://tousapp:tousapp_local_only@postgis:5432/tousapp?schema=public}
       REDIS_URL: redis://redis:6379
       MESSAGE_ENCRYPTION_KEY: ${MESSAGE_ENCRYPTION_KEY:?Set MESSAGE_ENCRYPTION_KEY in .env (openssl rand -hex 32)}
       SMS_PREVIEW_MODE: "true"
     ports:
-      - "127.0.0.1:${APP_PORT:-3000}:3000"
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:3000"
     volumes:
       - app_data:/app/data
     healthcheck:
